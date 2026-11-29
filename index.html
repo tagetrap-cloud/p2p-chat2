@@ -2,970 +2,814 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
 <title>P2P Чат</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script>
-window.addEventListener('error', function(e){
-  if (!window.mqtt) {
-    var s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';
-    s.onload = function(){ if (window.startApp) window.startApp(); };
-    document.head.appendChild(s);
-  }
-});
-</script>
+<script>if(!window.mqtt){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';document.head.appendChild(s);}</script>
 <style>
-:root{ --bg:#0b1220; --panel:#141d30; --panel2:#1b2740; --line:#263452; --txt:#e8eefc; --dim:#8ea3c7; --acc:#3b82f6; --ok:#34d399; --warn:#fbbf24; --bad:#f87171; }
-*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-html,body{ margin:0; padding:0; height:100%; }
-body{ background:var(--bg); color:var(--txt); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  display:flex; flex-direction:column; height:100dvh; overflow:hidden;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-header{ padding:8px 10px 6px; border-bottom:1px solid var(--line); flex:none; }
-.hrow{ display:flex; align-items:center; gap:6px; }
-.hrow .title{ font-weight:700; font-size:17px; margin-right:auto; }
-.pill{ font-size:11px; padding:3px 8px; border-radius:20px; background:var(--panel2); color:var(--dim); white-space:nowrap; }
-.pill.ok{ color:var(--ok); } .pill.warn{ color:var(--warn); } .pill.bad{ color:var(--bad); }
-.icon{ background:var(--panel2); border:none; color:var(--txt); border-radius:10px; padding:6px 9px; font-size:14px; }
-.idrow{ display:flex; justify-content:center; margin:8px 0 6px; }
-.idpill{ background:var(--panel); border:1px solid var(--line); border-radius:24px; padding:8px 18px; font-weight:800; font-size:17px; letter-spacing:1px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; }
-.btnrow{ display:flex; justify-content:center; gap:8px; flex-wrap:wrap; }
-.btnrow button{ background:var(--panel2); border:1px solid var(--line); color:var(--txt); border-radius:12px; padding:8px 12px; font-size:13px; }
-main{ flex:1; overflow-y:auto; padding:10px 10px 8px; overscroll-behavior:contain; }
-.msg{ max-width:82%; margin:6px 0; padding:8px 12px; border-radius:14px; background:var(--panel); border:1px solid var(--line); word-wrap:break-word; position:relative; }
-.msg.me{ margin-left:auto; background:#1e3a5f; }
-.msg .meta{ font-size:10px; color:var(--dim); margin-bottom:2px; display:flex; gap:6px; align-items:center; }
-.msg img{ max-width:100%; border-radius:10px; display:block; margin-top:4px; }
-.msg audio{ width:100%; margin-top:4px; }
-.msg .react{ font-size:13px; margin-top:4px; }
-.msg .stat{ font-size:11px; color:var(--dim); }
-.sys{ text-align:center; color:var(--dim); font-size:12px; margin:8px 0; }
-footer{ flex:none; border-top:1px solid var(--line); padding:6px 10px 10px; }
-.peerrow{ display:flex; gap:8px; margin-bottom:6px; }
-.peerrow input{ flex:1; background:var(--panel); border:1px solid var(--line); color:var(--txt); border-radius:12px; padding:11px 12px; font-size:16px; min-width:0; }
-button.primary{ background:var(--acc); border:none; color:#fff; border-radius:12px; padding:11px 16px; font-size:15px; font-weight:600; }
-.peercard{ display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:8px 10px; margin-bottom:6px; }
-.peercard .who{ flex:1; min-width:0; }
-.peercard .who b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.peercard .who .st{ font-size:11px; color:var(--dim); }
-.peercard button{ background:var(--panel2); border:1px solid var(--line); color:var(--txt); border-radius:12px; padding:9px 13px; font-size:17px; }
-.peercard button.call{ background:#1f6f4a; border-color:#2b8f60; }
-.peercard button.end{ background:#7f1d1d; border-color:#a33; }
-.inputrow{ display:flex; gap:6px; align-items:center; }
-.inputrow input{ flex:1; background:var(--panel); border:1px solid var(--line); color:var(--txt); border-radius:24px; padding:11px 14px; font-size:16px; min-width:0; }
-.inputrow button{ background:var(--panel2); border:1px solid var(--line); color:var(--txt); border-radius:50%; width:42px; height:42px; font-size:17px; flex:none; }
-.inputrow button.rec{ background:#7f1d1d; border-color:#a33; animation:blink 1s infinite; }
-@keyframes blink{ 50%{ opacity:.55; } }
-.qbadge{ position:fixed; right:10px; bottom:120px; background:var(--warn); color:#000; border-radius:20px; padding:4px 10px; font-size:12px; font-weight:700; display:none; }
-.overlay{ position:fixed; inset:0; background:rgba(4,8,18,.82); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
-.overlay.show{ display:flex; }
-.sheet{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; max-width:420px; width:100%; max-height:85dvh; overflow:auto; }
-.sheet h3{ margin:0 0 10px; font-size:17px; }
-.sheet .row{ margin:8px 0; font-size:14px; }
-.sheet input{ width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--txt); border-radius:10px; padding:10px 12px; font-size:16px; }
-.sheet .actions{ display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
-.sheet .actions button{ flex:1; background:var(--panel2); border:1px solid var(--line); color:var(--txt); border-radius:12px; padding:11px 10px; font-size:15px; }
-.sheet .actions button.primary{ background:var(--acc); }
-.sheet .ok{ color:var(--ok); } .sheet .bad{ color:var(--bad); }
-.callbar{ position:fixed; top:0; left:0; right:0; background:rgba(10,16,30,.94); border-bottom:1px solid var(--line); padding:10px 12px; z-index:60; display:none; align-items:center; gap:8px; }
-.callbar.show{ display:flex; }
-.callbar .info{ flex:1; min-width:0; }
-.callbar .info b{ display:block; }
-.callbar .info .st{ font-size:11px; color:var(--dim); }
-.callbar button{ border-radius:50%; width:44px; height:44px; font-size:18px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); }
-.callbar button.end{ background:#7f1d1d; }
-#remoteWrap{ position:fixed; inset:0; background:#000; z-index:55; display:none; }
-#remoteWrap.show{ display:block; }
-#remoteVideo{ width:100%; height:100%; object-fit:cover; }
-#localVideo{ position:absolute; right:12px; bottom:110px; width:110px; border-radius:12px; border:1px solid var(--line); }
-.gallery{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.gallery img{ width:100%; border-radius:10px; }
-.save{ display:block; text-align:center; margin-top:4px; color:var(--acc); }
+:root{--bg:#0b0f17;--card:#141b28;--card2:#1a2333;--acc:#4f7cff;--ok:#22c55e;--warn:#eab308;--bad:#ef4444;--tx:#e7ecf5;--mut:#8b96a8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,Arial,sans-serif;display:flex;flex-direction:column}
+header{padding:8px 10px 6px;border-bottom:1px solid #1f2937}
+.hrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+h1{font-size:18px;margin:0 6px 0 0}
+.badge{padding:3px 8px;border-radius:12px;background:var(--card2);font-size:12px;color:var(--mut)}
+.badge.ok{color:var(--ok)}.badge.warn{color:var(--warn)}
+.badge.ver{background:var(--acc);color:#fff;font-weight:700}
+.icon{background:var(--card2);border:0;color:var(--tx);border-radius:10px;padding:6px 9px;font-size:15px;cursor:pointer}
+.idcard{margin:8px 0 4px;background:var(--card);border-radius:14px;padding:10px}
+.myid{font-size:20px;font-weight:700;text-align:center;background:#0e141f;border-radius:12px;padding:10px}
+.idbtns{display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap}
+.b{background:var(--card2);color:var(--tx);border:0;border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
+.b.conn{background:var(--acc);color:#fff;font-weight:700;padding:10px 16px}
+.crow{display:flex;gap:8px;align-items:center;margin:8px 10px 4px;position:relative}
+.crow input{flex:1;background:var(--card2);border:1px solid #26324a;color:var(--tx);border-radius:12px;padding:11px 12px;font-size:16px;outline:none;text-transform:uppercase;letter-spacing:2px}
+.qbadge{position:absolute;right:8px;top:-26px;background:#eab308;color:#111;font-size:12px;padding:2px 8px;border-radius:10px;font-weight:700}
+#chat{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.msg{max-width:82%;border-radius:14px;padding:8px 11px;background:var(--card);word-break:break-word}
+.msg.me{align-self:flex-end;background:#274a86}
+.meta{font-size:11px;color:#cdd8ea;opacity:.75;margin-bottom:3px}
+.msg img{max-width:100%;max-height:60vh;border-radius:10px;display:block}
+.msg audio{width:100%;margin-top:4px;height:36px}
+.vlabel{font-size:12px;color:#cdd8ea;opacity:.8}
+.st{margin-left:4px;font-weight:700}
+.st.ok{color:#86efac}.st.fail{color:#fca5a5}
+.reacts{margin-top:4px;font-size:15px}
+.reacts span{background:rgba(0,0,0,.25);border-radius:8px;padding:1px 5px;margin-right:3px}
+.sysline{align-self:center;color:var(--mut);font-size:12.5px;text-align:center;padding:2px 10px}
+.pcard{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid #23304a;border-radius:14px;padding:10px;margin:6px 10px}
+.pinfo{flex:1;min-width:0}
+.pname{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pstat{font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:5px}
+.dot{width:9px;height:9px;border-radius:50%;background:#6b7280;display:inline-block;flex:none}
+.dot.on{background:var(--ok)}
+.callbtn{border:0;border-radius:12px;padding:10px 14px;font-size:18px;background:#1d4ed8;color:#fff;cursor:pointer;flex:none}
+.callbtn.video{background:#15803d}
+.composer{display:flex;gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));align-items:center;border-top:1px solid #1f2937}
+.composer input{flex:1;min-width:0;background:var(--card2);border:1px solid #26324a;color:var(--tx);border-radius:22px;padding:10px 14px;font-size:15px;outline:none}
+.cbtn{border:0;background:var(--card2);border-radius:50%;width:44px;height:44px;font-size:18px;color:var(--tx);cursor:pointer;flex:none}
+.cbtn.rec{background:#b91c1c;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+#btnSend{background:var(--acc)}
+.callpanel{position:fixed;inset:0;background:#05070c;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding-bottom:30px}
+.remotevid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.localvid{position:absolute;right:12px;top:76px;width:28vw;max-width:150px;border-radius:12px;z-index:2;border:2px solid #334155}
+.callavatar{position:absolute;top:38%;font-size:64px}
+.calltop{text-align:center;z-index:2;background:rgba(0,0,0,.35);border-radius:12px;padding:8px 16px}
+#callName{font-size:19px;font-weight:700}
+#callState{color:#cbd5e1;font-size:14px}
+#callTimer{color:#86efac;font-size:14px;min-height:18px}
+.callbtns{display:flex;gap:16px;z-index:2}
+.callbtns button{width:56px;height:56px;border-radius:50%;border:0;font-size:22px;cursor:pointer;background:#1f2937;color:#fff}
+#btnHang{background:#b91c1c}
+#btnMute.off,#btnCamT.off{background:#7f1d1d}
+.modal{position:fixed;inset:0;background:rgba(3,6,12,.75);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
+.mcard{background:var(--card);border-radius:16px;padding:18px;max-width:360px;width:100%;text-align:center}
+#incTitle{font-size:18px;font-weight:700}
+#incName{margin-top:6px;font-size:15px;color:var(--mut)}
+.mrow{display:flex;gap:10px;margin-top:16px}
+.mrow button{flex:1;border:0;border-radius:12px;padding:12px;font-size:15px;font-weight:700;cursor:pointer;color:#fff}
+#incAccept{background:var(--ok)}#incReject{background:#4b5563}
+#testOut{background:#0e141f;border-radius:10px;padding:10px;text-align:left;font:13px/1.55 ui-monospace,monospace;white-space:pre-wrap;max-height:52vh;overflow:auto;margin-top:10px}
+#qrModal img{background:#fff;padding:8px;border-radius:10px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;z-index:80;pointer-events:none;max-width:82vw;text-align:center}
+#toast.show{opacity:1}
+#reactBar{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--card2);border:1px solid #2b3a58;border-radius:24px;padding:8px 12px;display:flex;gap:10px;z-index:65;font-size:22px}
+#reactBar button{border:0;background:transparent;font-size:22px;cursor:pointer}
+.hidden{display:none!important}
 </style>
 </head>
 <body>
 <header>
   <div class="hrow">
-    <span class="title">P2P Чат</span>
-    <span class="pill" id="sigPill">Сигналинг…</span>
-    <span class="pill" id="cntPill">Участников: 1</span>
-    <button class="icon" id="btnTest">🧪</button>
-    <button class="icon" id="btnSettings">⚙️</button>
+    <h1>P2P Чат</h1>
+    <span class="badge ver" id="verBadge">v11</span>
+    <span class="badge" id="sigBadge">Сигналинг: старт…</span>
+    <span class="badge" id="cntBadge">Участников: 1</span>
+    <button class="icon" id="btnTest" title="Тест устройства">🧪</button>
+    <button class="icon" id="btnSet" title="Настройки">⚙️</button>
   </div>
-  <div class="idrow"><div class="idpill" id="myIdPill">Мой ID: …</div></div>
-  <div class="btnrow">
-    <button id="btnRegen">↻ Новый</button>
-    <button id="btnCopy">Копировать</button>
-    <button id="btnLink">🔗 Ссылка</button>
-    <button id="btnQR">📱 QR</button>
-    <button id="btnGallery">🗂</button>
+  <div class="idcard">
+    <div class="myid" id="myIdText">Мой ID: ——</div>
+    <div class="idbtns">
+      <button class="b" id="btnNew">🔄 Новый</button>
+      <button class="b" id="btnCopy">Копировать</button>
+      <button class="b" id="btnLink">🔗 Ссылка</button>
+      <button class="b" id="btnQR">QR</button>
+    </div>
   </div>
 </header>
 
-<main id="chat"><div class="sys">Введите ID собеседника и нажмите «Подключиться»</div></main>
-
-<div class="qbadge" id="qBadge">📨 в очереди: 0</div>
-
-<footer>
-  <div class="peerrow">
-    <input id="peerInput" maxlength="8" placeholder="ID собеседника" autocomplete="off">
-    <button id="btnConnect" class="primary">Подключиться</button>
-  </div>
-  <div class="peercard" id="peerCard" hidden>
-    <div class="who"><b id="peerName">Собеседник</b><div class="st" id="peerStatus">не в сети</div></div>
-    <button id="btnCallAudio" class="call" title="Аудиозвонок">📞</button>
-    <button id="btnCallVideo" class="call" title="Видеозвонок">🎥</button>
-  </div>
-  <div class="inputrow">
-    <button id="btnCam">📸</button>
-    <input id="msgInput" placeholder="Сообщение…" autocomplete="off">
-    <button id="btnMic">🎤</button>
-    <button id="btnSend" class="primary">➤</button>
-  </div>
-</footer>
-
-<div class="callbar" id="callbar">
-  <div class="info"><b id="callWho">Звонок</b><div class="st" id="callState">соединение…</div></div>
-  <button id="btnMute">🔇</button>
-  <button id="btnCamToggle" hidden>📷</button>
-  <button id="btnHangup" class="end">📵</button>
+<div class="crow">
+  <input id="peerInput" placeholder="ID собеседника" maxlength="6" autocapitalize="characters" autocomplete="off">
+  <button class="b conn" id="btnConnect">Подключиться</button>
+  <span class="qbadge hidden" id="qbadge"></span>
 </div>
 
-<div id="remoteWrap">
-  <video id="remoteVideo" autoplay playsinline></video>
-  <video id="localVideo" autoplay playsinline muted></video>
+<main id="chat"></main>
+
+<div class="pcard hidden" id="peerCard">
+  <div class="pinfo">
+    <div class="pname" id="peerNameText">Собеседник</div>
+    <div class="pstat"><span class="dot" id="peerDot"></span><span id="peerStat">нет связи</span></div>
+  </div>
+  <button class="callbtn" id="btnCallAudio" title="Аудиозвонок">📞</button>
+  <button class="callbtn video" id="btnCallVideo" title="Видеозвонок">🎥</button>
 </div>
 
-<div class="overlay" id="incoming">
-  <div class="sheet">
-    <h3 id="incTitle">Входящий звонок</h3>
-    <div class="row" id="incFrom">…</div>
-    <div class="actions">
-      <button id="btnReject">Отклонить</button>
-      <button id="btnAccept" class="primary">Принять</button>
+<div id="reactBar" class="hidden"></div>
+
+<div class="composer">
+  <button class="cbtn" id="btnCam" title="Снимок с камеры">📸</button>
+  <button class="cbtn" id="btnGal" title="Фото из галереи">🗂</button>
+  <input id="inp" placeholder="Сообщение…" autocomplete="off">
+  <button class="cbtn" id="btnMic" title="Голосовое — удерживайте">🎤</button>
+  <button class="cbtn" id="btnSend" title="Отправить">➤</button>
+</div>
+<input type="file" id="filePick" accept="image/*" hidden>
+
+<div id="callPanel" class="callpanel hidden">
+  <video id="remoteVid" autoplay playsinline class="remotevid hidden"></video>
+  <div class="callavatar" id="callAvatar">👤</div>
+  <video id="localVid" autoplay playsinline muted class="localvid hidden"></video>
+  <div class="calltop">
+    <div id="callName"></div>
+    <div id="callState"></div>
+    <div id="callTimer"></div>
+  </div>
+  <div class="callbtns">
+    <button id="btnMute" title="Микрофон">🎙</button>
+    <button id="btnCamT" title="Камера" class="hidden">📷</button>
+    <button id="btnHang" title="Завершить">📵</button>
+  </div>
+</div>
+
+<div id="incoming" class="modal hidden">
+  <div class="mcard">
+    <div id="incTitle">Входящий звонок</div>
+    <div id="incName"></div>
+    <div class="mrow">
+      <button id="incReject">Отклонить</button>
+      <button id="incAccept">Принять</button>
     </div>
   </div>
 </div>
 
-<div class="overlay" id="mSettings">
-  <div class="sheet">
-    <h3>⚙️ Настройки</h3>
-    <div class="row">Ваше имя (видно собеседнику):</div>
-    <input id="nameInput" maxlength="24" placeholder="Гость">
-    <div class="actions"><button class="primary" id="btnSaveName">Сохранить</button></div>
+<div id="testModal" class="modal hidden">
+  <div class="mcard">
+    <div style="font-weight:700;font-size:18px">🧪 Тест устройства</div>
+    <div id="testOut"></div>
+    <div class="mrow"><button class="b" id="testClose" style="background:#4b5563;color:#fff">Закрыть</button></div>
   </div>
 </div>
 
-<div class="overlay" id="mTest">
-  <div class="sheet">
-    <h3>🧪 Тест устройства</h3>
-    <div class="row" id="testOut">Проверяю…</div>
-    <div class="actions"><button class="primary" id="btnCloseTest">Закрыть</button></div>
+<div id="qrModal" class="modal hidden">
+  <div class="mcard">
+    <div style="font-weight:700;font-size:16px;margin-bottom:8px">Ссылка для собеседника</div>
+    <img id="qrImg" alt="QR">
+    <div class="mrow"><button class="b" id="qrClose" style="background:#4b5563;color:#fff">Закрыть</button></div>
   </div>
 </div>
 
-<div class="overlay" id="mQR">
-  <div class="sheet">
-    <h3>📱 Мой ID — QR</h3>
-    <div class="row" id="qrImg" style="text-align:center"></div>
-    <div class="actions"><button class="primary" id="btnCloseQR">Закрыть</button></div>
-  </div>
-</div>
-
-<div class="overlay" id="mCam">
-  <div class="sheet">
-    <h3>📸 Снимок камеры</h3>
-    <div class="row"><img id="camShot" style="width:100%;border-radius:10px" alt=""></div>
-    <div class="actions">
-      <button id="btnCamAgain">Ещё кадр</button>
-      <button id="btnCamSend" class="primary">Отправить</button>
-    </div>
-  </div>
-</div>
-
-<div class="overlay" id="mGallery">
-  <div class="sheet">
-    <h3>🗂 Медиа за сессию</h3>
-    <div class="row gallery" id="galGrid">Пусто</div>
-    <div class="actions"><button class="primary" id="btnCloseGal">Закрыть</button></div>
-  </div>
-</div>
+<div id="toast"></div>
 
 <script>
 'use strict';
-(function(){
-/* ============ УТИЛИТЫ ============ */
-var $ = function(id){ return document.getElementById(id); };
-var chat = $('chat');
+var VERSION='v11';
+var TOPIC_P='p2pch11/';
+var BROKERS=['wss://test.mosquitto.org:8081/mqtt','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+var ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-function randId(){
-  var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
-  for (var i=0;i<6;i++) s += abc[Math.floor(Math.random()*abc.length)];
-  return s;
-}
-function esc(s){
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function b64FromBuf(buf){
-  var bytes = new Uint8Array(buf), bin = '';
-  for (var i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
-  return btoa(bin);
-}
-function bufFromB64(b64){
-  var bin = atob(b64), bytes = new Uint8Array(bin.length);
-  for (var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
-  return bytes.buffer;
-}
-function tsStr(ts){
-  var d = new Date(ts||Date.now());
-  return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
-}
-function fmtTime(sec){
-  sec = Math.max(0, Math.floor(sec));
-  return ('0'+Math.floor(sec/60)).slice(-2)+':'+('0'+sec%60).slice(-2);
-}
+function $(id){return document.getElementById(id);}
+function now(){return Date.now();}
+function genId(){var s='';for(var i=0;i<6;i++)s+=ALPHA[Math.floor(Math.random()*ALPHA.length)];return s;}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtT(ts){var d=new Date(ts),h=d.getHours(),m=d.getMinutes();return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;}
+function fmtDur(sec){sec=Math.max(0,Math.round(sec));var m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function toast(t){var el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(function(){el.classList.remove('show');},2600);}
+function findMsg(mid){for(var i=state.history.length-1;i>=0;i--){if(state.history[i].mid===mid)return state.history[i];}return null;}
 
-/* ============ СОСТОЯНИЕ ============ */
-var myId = localStorage.getItem('p2p_id') || randId();
-var myName = localStorage.getItem('p2p_name') || '';
-var activePeer = null;          // id активного собеседника
-var peers = {};                 // id -> {name, lastSeen}
-var pending = [];               // очередь {id, obj, tries, next}
-var acked = {};                 // подтверждённые id сообщений
-var seenMsg = {};               // защита от дублей
-var msgCounter = 0;
-var gallery = [];               // {url, name}
-
-var recorder = null, recChunks = [], recStart = 0, recTimer = null;
-var pendingCall = null;         // входящий: {from, name, mode, offer}
-var call = null;                // активный: {pc, mode, stream, peerId, out, timerStart, muted}
-var camStream = null, camShotData = null;
-
-var TOPIC = 'p2pchat_v10_1/';
-var ICE = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:80?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-];
-
-/* ============ MQTT СИГНАЛИНГ ============ */
-var client = null, mqttReady = false;
-var iceBuf = [];                // буфер ICE-кандидатов для пакетной отправки
-var iceFlushT = null;
-
-function setSig(cls, text){
-  var el = $('sigPill');
-  el.className = 'pill ' + cls;
-  el.textContent = text;
-}
-
-function startMqtt(){
-  if (!window.mqtt) { setSig('warn', 'Нет mqtt.js'); setTimeout(startMqtt, 1500); return; }
-  try {
-    client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-      clientId: 'p2pc_' + myId + '_' + Math.floor(Math.random()*1e6),
-      keepalive: 30, reconnectPeriod: 3000, connectTimeout: 12000
-    });
-  } catch(e) { setSig('bad', 'Ошибка MQTT'); return; }
-  client.on('connect', function(){
-    mqttReady = true;
-    setSig('ok', 'Сигналинг: MQTT');
-    client.subscribe(TOPIC + myId, function(){});
-    announce();
-    flushQueue();
-  });
-  client.on('reconnect', function(){ mqttReady = false; setSig('warn', 'Переподключение…'); });
-  client.on('close', function(){ mqttReady = false; setSig('warn', 'Связь потеряна'); });
-  client.on('error', function(){ setSig('bad', 'Ошибка брокера'); });
-  client.on('message', function(topic, payload){
-    var obj;
-    try { obj = JSON.parse(payload.toString()); } catch(e) { return; }
-    if (obj && obj.from && obj.from !== myId) onPeerMessage(obj);
-  });
-}
-
-function publishTo(peerId, obj){
-  obj.from = myId;
-  if (!mqttReady || !client) return false;
-  try {
-    client.publish(TOPIC + peerId, JSON.stringify(obj), { qos: 0 });
-    return true;
-  } catch(e) { return false; }
-}
-
-function announce(){
-  publishTo(myId, { type:'meta', name: (myName || 'Гость') });
-  // мета приходит и нам самим; игнорируется в onPeerMessage по from===myId
-}
-
-function sendToPeer(obj, needAck){
-  if (!activePeer) return;
-  obj.id = obj.id || ('m' + (++msgCounter) + '_' + Date.now().toString(36));
-  var ok = publishTo(activePeer, obj);
-  if (needAck && !acked[obj.id]) {
-    if (!ok || true) pending.push({ obj: obj, tries: 0, next: 0, to: activePeer });
-    updateQBadge();
-  }
-}
-
-function flushQueue(){
-  var now = Date.now(), sent = 0;
-  pending = pending.filter(function(p){
-    if (acked[p.obj.id]) return false;
-    if (p.next > now) return true;
-    if (p.tries > 30) return false; // сдались после ~15 минут попыток
-    publishTo(p.to, p.obj);
-    p.tries++; p.next = now + 20000;
-    sent++;
-    return true;
-  });
-  updateQBadge();
-}
-setInterval(function(){ announce(); flushQueue(); prunePeers(); renderPeerCard(); }, 15000);
-
-function ackMsg(id, toId){
-  if (acked[id]) return;
-  acked[id] = 1;
-  var to = toId || activePeer;
-  if (to) publishTo(to, { type:'ack', ids:[id] });
-  updateQBadge();
-}
-
-function updateQBadge(){
-  var n = pending.length;
-  var b = $('qBadge');
-  if (n > 0) { b.textContent = '📨 в очереди: ' + n; b.style.display = 'block'; }
-  else b.style.display = 'none';
-}
-
-/* ============ ПРИЁМ СООБЩЕНИЙ ============ */
-var assembling = {};            // mid -> {parts, total, kind, mime, from, name, ts}
-
-function onPeerMessage(obj){
-  var from = obj.from;
-  touchPeer(from, obj.name);
-  switch (obj.type) {
-    case 'meta': break;
-    case 'ack':
-      (obj.ids || []).forEach(function(id){
-        acked[id] = 1;
-        pending = pending.filter(function(p){ return p.obj.id !== id; });
-        markSent(id);
-      });
-      updateQBadge();
-      break;
-    case 'msg':
-      if (seenMsg[obj.id]) break;
-      seenMsg[obj.id] = 1;
-      ackMsg(obj.id, from);
-      addMessage(obj.name || 'Собеседник', esc(obj.text), obj.ts, false);
-      break;
-    case 'chunk':
-      if (obj.id) ackMsg(obj.id, from);
-      receiveChunk(obj);
-      break;
-    case 'react': showReaction(obj); break;
-    case 'call-offer': onIncomingCall(obj); break;
-    case 'call-answer': onCallAnswer(obj); break;
-    case 'ice': queueIce(obj); break;
-    case 'call-end': onCallEnd(false); break;
-    case 'hello': break;
-  }
-}
-
-function touchPeer(id, name){
-  if (id === myId) return;
-  if (!peers[id]) peers[id] = {};
-  if (name) peers[id].name = name;
-  peers[id].lastSeen = Date.now();
-  if (!activePeer) { activePeer = id; $('peerInput').value = id; }
-  updateCount();
-  renderPeerCard();
-}
-
-function prunePeers(){
-  var now = Date.now();
-  Object.keys(peers).forEach(function(id){
-    if (now - (peers[id].lastSeen||0) > 60000) delete peers[id];
-  });
-}
-function onlineCount(){
-  var now = Date.now(), n = 1;
-  Object.keys(peers).forEach(function(id){
-    if (now - peers[id].lastSeen < 30000) n++;
-  });
-  return n;
-}
-function updateCount(){ $('cntPill').textContent = 'Участников: ' + onlineCount(); }
-
-/* ============ ЧАТ: ТЕКСТ ============ */
-function addMessage(name, html, ts, me, extra){
-  var div = document.createElement('div');
-  div.className = 'msg' + (me ? ' me' : '');
-  div.dataset.mid = (extra && extra.mid) || '';
-  div.innerHTML = '<div class="meta">' + esc(name) + ' · ' + tsStr(ts) +
-    (me ? ' <span class="stat" data-st>⏳</span>' : '') + '</div>' +
-    '<div class="body">' + html + '</div><div class="react"></div>';
-  chat.appendChild(div);
-  chat.scrollTop = chat.scrollHeight;
-  if (me && extra && extra.mid) {
-    // если уже подтверждено — сразу галочка
-    if (acked[extra.mid]) markSent(extra.mid);
-  }
-  return div;
-}
-function markSent(mid){
-  var el = chat.querySelector('[data-mid="' + mid + '"] [data-st]');
-  if (el) el.textContent = '✓';
-}
-function addSys(t){
-  var d = document.createElement('div');
-  d.className = 'sys'; d.textContent = t;
-  chat.appendChild(d);
-  chat.scrollTop = chat.scrollHeight;
-}
-
-function sendText(){
-  var inp = $('msgInput'), t = inp.value.trim();
-  if (!t) return;
-  inp.value = '';
-  if (!activePeer) { addSys('Сначала подключитесь к собеседнику'); return; }
-  var mid = 'm' + (++msgCounter) + '_' + Date.now().toString(36);
-  addMessage(myName || 'Вы', esc(t), Date.now(), true, { mid: mid });
-  sendToPeer({ type:'msg', id: mid, text: t, name: myName || 'Гость', ts: Date.now() }, true);
-}
-$('btnSend').onclick = sendText;
-$('msgInput').addEventListener('keydown', function(e){ if (e.key === 'Enter') sendText(); });
-
-/* реакции долгим нажатием */
-var pressT = null;
-chat.addEventListener('touchstart', function(e){
-  var m = e.target.closest('.msg');
-  if (!m) return;
-  pressT = setTimeout(function(){ reactTo(m); }, 550);
-}, { passive: true });
-chat.addEventListener('touchend', function(){ clearTimeout(pressT); }, { passive: true });
-chat.addEventListener('contextmenu', function(e){ e.preventDefault(); });
-chat.addEventListener('dblclick', function(e){
-  var m = e.target.closest('.msg'); if (m) reactTo(m);
-});
-function reactTo(m){
-  var mid = m.dataset.mid; if (!mid) return;
-  var list = ['👍','❤️','😂','😮','😢','🔥'];
-  var sheet = document.createElement('div');
-  sheet.className = 'sheet';
-  sheet.innerHTML = '<h3>Реакция</h3><div class="actions"></div>';
-  var acts = sheet.querySelector('.actions');
-  list.forEach(function(em){
-    var b = document.createElement('button');
-    b.textContent = em;
-    b.onclick = function(){
-      sendToPeer({ type:'react', target: mid, emoji: em, id:'r'+Date.now()+'_'+Math.random().toString(36).slice(2,6) }, true);
-      showReaction({ target: mid, emoji: em });
-      document.body.removeChild(sheetWrap);
-    };
-    acts.appendChild(b);
-  });
-  var sheetWrap = document.createElement('div');
-  sheetWrap.className = 'overlay show';
-  sheetWrap.appendChild(sheet);
-  sheetWrap.addEventListener('click', function(ev){ if (ev.target === sheetWrap) document.body.removeChild(sheetWrap); });
-  document.body.appendChild(sheetWrap);
-}
-function showReaction(obj){
-  var el = chat.querySelector('[data-mid="' + obj.target + '"] .react');
-  if (el) el.textContent = (el.textContent || '') + obj.emoji;
-}
-
-/* ============ ГОЛОСОВЫЕ И КАРТИНКИ (chunked) ============ */
-var CHUNK_B64 = 12000; // символов base64 на часть
-
-function sendBlobAsChunks(kind, blob, mime, done){
-  if (!activePeer) { addSys('Нет собеседника — нечего отправлять'); return; }
-  var mid = 'b' + (++msgCounter) + '_' + Date.now().toString(36);
-  var fr = new FileReader();
-  fr.onload = function(){
-    var b64 = b64FromBuf(fr.result);
-    var total = Math.max(1, Math.ceil(b64.length / CHUNK_B64));
-    var meta = { type:'chunk', mid: mid, kind: kind, mime: mime, total: total, i: 0, b64: '', name: myName || 'Гость', ts: Date.now() };
-    // подпись сообщения на своей стороне
-    if (kind === 'voice') {
-      var url = URL.createObjectURL(blob);
-      var el = addMessage(myName || 'Вы', '<audio controls src="' + url + '"></audio>', meta.ts, true, { mid: mid });
-      el.dataset.mid = mid;
-    } else {
-      var el2 = addMessage(myName || 'Вы', '<img src="' + URL.createObjectURL(blob) + '">', meta.ts, true, { mid: mid });
-      el2.dataset.mid = mid;
-    }
-    for (var i=0;i<total;i++){
-      var part = { type:'chunk', id: mid + '_' + i, mid: mid, kind: kind, mime: mime, total: total, i: i,
-                   b64: b64.substr(i*CHUNK_B64, CHUNK_B64), name: myName || 'Гость', ts: meta.ts };
-      pending.push({ obj: part, tries: 0, next: 0, to: activePeer });
-    }
-    flushQueue();
-    if (done) done();
-  };
-  fr.readAsArrayBuffer(blob);
-}
-
-function receiveChunk(obj){
-  var a = assembling[obj.mid];
-  if (!a) {
-    a = assembling[obj.mid] = { parts: {}, total: obj.total, kind: obj.kind, mime: obj.mime, from: obj.from, name: obj.name, ts: obj.ts };
-  }
-  a.parts[obj.i] = obj.b64;
-  var count = Object.keys(a.parts).length;
-  if (count < a.total) return;
-  var b64 = '';
-  for (var i=0;i<a.total;i++) b64 += (a.parts[i] || '');
-  delete assembling[obj.mid];
-  var blob = new Blob([bufFromB64(b64)], { type: a.mime || 'application/octet-stream' });
-  var url = URL.createObjectURL(blob);
-  if (a.kind === 'voice') {
-    var el = addMessage(a.name || 'Собеседник', '<audio controls src="' + url + '"></audio>', a.ts, false, {});
-    el.dataset.mid = obj.mid;
-  } else if (a.kind === 'img') {
-    var el2 = addMessage(a.name || 'Собеседник', '<img src="' + url + '">', a.ts, false, {});
-    el2.dataset.mid = obj.mid;
-  }
-  gallery.push({ url: url, name: (a.kind === 'voice' ? 'voice_' + obj.mid : 'shot_' + obj.mid) });
-}
-
-/* запись голосового: тап — старт, тап — стоп */
-$('btnMic').onclick = function(){
-  if (recorder) { stopRecording(); return; }
-  warmupMedia(function(err){
-    if (err) { addSys('🎤 ' + err); return; }
-    var mime = pickMime();
-    var stream = recStream;
-    try {
-      recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    } catch(e) {
-      try { recorder = new MediaRecorder(stream); } catch(e2) { addSys('Запись не поддерживается'); return; }
-    }
-    recChunks = [];
-    recorder.ondataavailable = function(e){ if (e.data && e.data.size) recChunks.push(e.data); };
-    recorder.onstop = function(){
-      var blob = new Blob(recChunks, { type: recorder.mimeType || 'audio/webm' });
-      recorder = null; clearInterval(recTimer);
-      $('btnMic').textContent = '🎤'; $('btnMic').classList.remove('rec');
-      if (blob.size < 800) { addSys('Слишком короткая запись'); return; }
-      if (!activePeer) { addSys('Нет собеседника: сообщение не отправлено'); return; }
-      sendBlobAsChunks('voice', blob, blob.type);
-    };
-    recorder.start(250);
-    recStart = Date.now();
-    $('btnMic').textContent = '⏺ 0:00';
-    $('btnMic').classList.add('rec');
-    recTimer = setInterval(function(){
-      $('btnMic').textContent = '⏺ ' + fmtTime((Date.now()-recStart)/1000);
-    }, 500);
-  });
+var state={
+  myId:'',myName:localStorage.getItem('pc_name')||'',
+  peerId:'',peerName:'',
+  client:null,connected:false,subbed:{},
+  peers:{},history:[],pending:{},incoming:{},msgEls:{},
+  rec:null,recChunks:[],recStart:0,recMime:'',
+  micStream:null,camStream:null,
+  call:null,ring:null,autoPending:false
 };
-function stopRecording(){
-  try { recorder.stop(); } catch(e){}
+
+/* ---------- история ---------- */
+function pairKey(){return 'pc_h_'+state.myId+'_'+(state.peerId||'_');}
+function loadHistory(){
+  var a=[];try{a=JSON.parse(localStorage.getItem(pairKey())||'[]');}catch(e){}
+  state.history=Array.isArray(a)?a:[];renderAll();
 }
-function pickMime(){
-  var list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
-  for (var i=0;i<list.length;i++){
-    if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
+function saveHistory(){
+  try{
+    var s=JSON.stringify(state.history);
+    while(s.length>3200000&&state.history.length>10){
+      var idx=-1;
+      for(var i=0;i<state.history.length;i++){if(state.history[i].dataUrl){idx=i;break;}}
+      if(idx<0)idx=0;
+      state.history.splice(idx,1);s=JSON.stringify(state.history);
+    }
+    localStorage.setItem(pairKey(),s);
+  }catch(e){}
+}
+
+/* ---------- отрисовка ---------- */
+function bubbleHTML(m){
+  var cls='msg '+(m.who==='me'?'me':'peer');
+  var nm=m.who==='me'?(state.myName||'Я'):(m.name||state.peerName||'Собеседник');
+  var meta=esc(nm)+' · '+fmtT(m.ts);
+  var st='';
+  if(m.who==='me')st='<span class="st '+esc(m.status||'wait')+'">'+(m.status==='ok'?'✓':(m.status==='fail'?'✕':'⏳'))+'</span>';
+  var body='';
+  if(m.type==='text')body=esc(m.text||'');
+  else if(m.type==='img')body='<img src="'+m.dataUrl+'" alt="фото">';
+  else if(m.type==='voice')body='<div class="vlabel">🎤 '+(m.dur?fmtDur(m.dur):'')+'</div><audio controls src="'+m.dataUrl+'"></audio>';
+  var reacts=(m.react||[]).map(function(r){return '<span>'+esc(r)+'</span>';}).join('');
+  return '<div class="'+cls+'" data-mid="'+m.mid+'"><div class="meta">'+meta+st+'</div><div class="body">'+body+'</div>'+(reacts?'<div class="reacts">'+reacts+'</div>':'')+'</div>';
+}
+function renderMessage(m){
+  var c=$('chat');
+  c.insertAdjacentHTML('beforeend',bubbleHTML(m));
+  state.msgEls[m.mid]=c.lastElementChild;
+  scrollDown();
+}
+function renderAll(){
+  var c=$('chat');c.innerHTML='';state.msgEls={};
+  state.history.forEach(function(m){
+    if(m.type==='sys'){c.insertAdjacentHTML('beforeend','<div class="sysline">'+esc(m.text)+'</div>');return;}
+    c.insertAdjacentHTML('beforeend',bubbleHTML(m));
+    state.msgEls[m.mid]=c.lastElementChild;
+  });
+  scrollDown();updateQueue();
+}
+function scrollDown(){var c=$('chat');requestAnimationFrame(function(){c.scrollTop=c.scrollHeight;});}
+function sysLine(t){
+  state.history.push({type:'sys',text:t,ts:now()});
+  $('chat').insertAdjacentHTML('beforeend','<div class="sysline">'+esc(t)+'</div>');
+  scrollDown();saveHistory();
+}
+function updateStatus(mid){
+  var m=findMsg(mid),el=state.msgEls[mid];
+  if(!m||!el)return;
+  var sp=el.querySelector('.st');
+  if(sp)sp.outerHTML='<span class="st '+esc(m.status)+'">'+(m.status==='ok'?'✓':(m.status==='fail'?'✕':'⏳'))+'</span>';
+}
+function updateQueue(){
+  var n=Object.keys(state.pending).length,b=$('qbadge');
+  if(n){b.textContent='в очереди: '+n;b.classList.remove('hidden');}else b.classList.add('hidden');
+}
+
+/* ---------- участники ---------- */
+function peerOnline(){var p=state.peers[state.peerId];return !!(p&&(now()-p.ts)<15000);}
+function renderPeer(){
+  var card=$('peerCard');
+  if(!state.peerId){card.classList.add('hidden');return;}
+  card.classList.remove('hidden');
+  $('peerNameText').textContent=state.peerName||state.peerId;
+  var on=peerOnline();
+  $('peerStat').textContent=on?'на связи':'нет связи';
+  $('peerDot').className='dot'+(on?' on':'');
+}
+function updateCount(){
+  var t=now(),n=1;
+  Object.keys(state.peers).forEach(function(k){if(t-state.peers[k].ts<15000)n++;});
+  $('cntBadge').textContent='Участников: '+n;
+}
+setInterval(function(){updateCount();renderPeer();},4000);
+
+/* ---------- MQTT ---------- */
+function topicOf(id){return TOPIC_P+id;}
+function subTopic(t){
+  if(state.subbed[t]||!state.client)return;
+  state.subbed[t]=1;
+  try{state.client.subscribe(t);}catch(e){}
+}
+function publishTo(id,obj){
+  if(!state.client||!state.connected)return false;
+  try{state.client.publish(topicOf(id),JSON.stringify(obj));return true;}catch(e){return false;}
+}
+function sigSet(txt,cls){var b=$('sigBadge');b.textContent='Сигналинг: '+txt;b.className='badge '+(cls||'');}
+function connectBroker(){tryNext(0);}
+function tryNext(i){
+  if(i>=BROKERS.length){sigSet('недоступен','warn');setTimeout(connectBroker,6000);return;}
+  sigSet('подключение…');
+  if(state.client){try{state.client.end(true);}catch(e){}state.client=null;state.subbed={};}
+  var c;
+  try{c=mqtt.connect(BROKERS[i],{clientId:'p2pchat_'+Math.random().toString(36).slice(2,10),keepalive:30,clean:true,connectTimeout:8000,reconnectPeriod:4000});}
+  catch(e){tryNext(i+1);return;}
+  state.client=c;
+  var settled=false;
+  c.on('connect',function(){
+    settled=true;state.connected=true;
+    sigSet('MQTT','ok');
+    subTopic(topicOf(state.myId));
+    if(state.peerId){subscribePeer(state.peerId);sendHi();}
+    if(state.autoPending&&!state.peerId){state.autoPending=false;doConnect();}
+  });
+  c.on('reconnect',function(){state.connected=false;sigSet('переподключение…');});
+  c.on('close',function(){state.connected=false;if(settled)sigSet('соединение потеряно','warn');});
+  c.on('error',function(){ if(!settled)setTimeout(function(){ if(!state.connected)tryNext(i+1); },500); else sigSet('ошибка','warn'); });
+  c.on('message',onMqtt);
+  setTimeout(function(){if(!state.connected&&state.client===c)tryNext(i+1);},9000);
+}
+
+/* ---------- сигнальные сообщения ---------- */
+function onMqtt(topic,payload){
+  var m;try{m=JSON.parse(payload.toString());}catch(e){return;}
+  if(!m||!m.fromId||m.fromId===state.myId)return;
+  if(m.t==='hi')onHi(m);
+  else if(m.t==='msg')onText(m);
+  else if(m.t==='voice'||m.t==='img')onMedia(m);
+  else if(m.t==='ack')onAck(m);
+  else if(m.t==='react')onReact(m);
+  else if(m.t==='call')onCallSignal(m);
+}
+function ensurePeerFrom(m){
+  if(!state.peerId)setPeer(m.fromId,m.name||'',false);
+  else if(m.fromId!==state.peerId)return false;
+  if(m.name){state.peers[m.fromId]={name:m.name,ts:now()};if(m.fromId===state.peerId)state.peerName=m.name;renderPeer();}
+  return true;
+}
+function onHi(m){
+  state.peers[m.fromId]={name:m.name||'',ts:now()};
+  if(m.fromId===state.peerId){if(m.name){state.peerName=m.name;renderPeer();}}
+  else if(!state.peerId)setPeer(m.fromId,m.name||'',false);
+  subscribePeer(m.fromId);
+  if(!onHi._t||now()-onHi._t>3000){onHi._t=now();publishTo(m.fromId,{t:'hi',fromId:state.myId,name:state.myName,v:VERSION});}
+  Object.keys(state.pending).forEach(function(mid){state.pending[mid].ts=0;});
+  renderPeer();updateCount();
+}
+function setPeer(id,name,announce){
+  var changed=state.peerId!==id;
+  state.peerId=id;
+  if(name)state.peerName=name;
+  if(changed){loadHistory();if(announce)sysLine('Подключение к '+id+'… (собеседник должен открыть эту же ссылку)');}
+  subscribePeer(id);sendHi();renderPeer();updateCount();
+}
+function doConnect(){
+  var id=($('peerInput').value||'').trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(id)){toast('Введите 6-значный ID собеседника');return;}
+  if(id===state.myId){toast('Это ваш собственный ID');return;}
+  $('peerInput').value=id;
+  setPeer(id,'',true);
+}
+function sendHi(){if(state.peerId)publishTo(state.peerId,{t:'hi',fromId:state.myId,name:state.myName,v:VERSION});}
+setInterval(function(){if(state.peerId)sendHi();},6000);
+
+/* ---------- текст ---------- */
+function sendText(){
+  var v=$('inp').value.trim();
+  if(!v)return;
+  if(!state.peerId){toast('Сначала подключитесь к собеседнику');return;}
+  $('inp').value='';
+  var m={who:'me',type:'text',mid:uid(),ts:now(),text:v,status:'wait'};
+  state.history.push(m);renderMessage(m);saveHistory();
+  deliver(m.mid,{t:'msg',mid:m.mid,text:v,fromId:state.myId,name:state.myName,v:VERSION});
+}
+function deliver(mid,payload){
+  state.pending[mid]={tries:0,payload:payload,ts:now()};
+  publishTo(state.peerId,payload);updateQueue();
+}
+function onText(m){
+  if(!ensurePeerFrom(m))return;
+  if(findMsg(m.mid)){sendAck(m.mid,m.fromId);return;}
+  var rec={who:'peer',type:'text',mid:m.mid,ts:m.ts||now(),text:m.text||'',status:'ok',name:m.name};
+  state.history.push(rec);renderMessage(rec);saveHistory();
+  sendAck(m.mid,m.fromId);updateCount();
+}
+function onAck(m){markAck(m.for);}
+function markAck(mid){
+  if(!state.pending[mid])return;
+  delete state.pending[mid];
+  var m=findMsg(mid);
+  if(m){m.status='ok';updateStatus(mid);saveHistory();}
+  updateQueue();
+}
+setInterval(function(){
+  var t=now();
+  Object.keys(state.pending).forEach(function(mid){
+    var p=state.pending[mid];
+    if(t-p.ts<9000)return;
+    if(p.tries>=3){
+      delete state.pending[mid];
+      var m=findMsg(mid);
+      if(m&&m.status==='wait'){m.status='fail';updateStatus(mid);saveHistory();}
+      updateQueue();return;
+    }
+    p.tries++;p.ts=t;
+    if(p.payload)publishTo(state.peerId,p.payload);
+    else if(p.parts)p.parts.forEach(function(part,i){setTimeout(function(){publishTo(state.peerId,part);},i*25);});
+  });
+},5000);
+
+/* ---------- медиа (голос/фото) ---------- */
+function blobDataURL(blob){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=rej;fr.readAsDataURL(blob);});}
+function sendAck(mid,toId){publishTo(toId||state.peerId,{t:'ack',for:mid,fromId:state.myId});}
+async function sendMedia(kind,blob,dur){
+  if(!state.peerId){toast('Сначала подключитесь к собеседнику');return;}
+  var dataUrl=await blobDataURL(blob);
+  var b64=dataUrl.slice(dataUrl.indexOf(',')+1);
+  var CH=24000,total=Math.max(1,Math.ceil(b64.length/CH));
+  var mid=uid();
+  var m={who:'me',type:kind,mid:mid,ts:now(),status:'wait',dataUrl:dataUrl,dur:dur||0};
+  state.history.push(m);renderMessage(m);saveHistory();
+  var parts=[];
+  for(var i=0;i<total;i++){
+    parts.push({t:kind,mid:mid,fromId:state.myId,name:state.myName,v:VERSION,total:total,part:i,mime:blob.type||'',dur:dur||0,data:b64.slice(i*CH,(i+1)*CH)});
   }
+  state.pending[mid]={tries:0,parts:parts,ts:now()};updateQueue();
+  parts.forEach(function(part,i){setTimeout(function(){publishTo(state.peerId,part);},i*25);});
+}
+function onMedia(m){
+  if(!ensurePeerFrom(m))return;
+  if(findMsg(m.mid)){sendAck(m.mid,m.fromId);return;}
+  var rec=state.incoming[m.mid];
+  if(!rec)rec=state.incoming[m.mid]={total:m.total,parts:new Array(m.total),type:m.t,mime:m.mime||'',dur:m.dur||0,name:m.name,ts:m.ts||now(),from:m.fromId};
+  if(m.part<rec.total)rec.parts[m.part]=m.data;
+  var full=true;
+  for(var i=0;i<rec.total;i++){if(rec.parts[i]==null){full=false;break;}}
+  if(!full)return;
+  delete state.incoming[m.mid];
+  var dataUrl='data:'+(rec.mime||'application/octet-stream')+';base64,'+rec.parts.join('');
+  var item={who:'peer',type:rec.type,mid:m.mid,ts:rec.ts,dataUrl:dataUrl,dur:rec.dur,status:'ok',name:rec.name};
+  state.history.push(item);renderMessage(item);saveHistory();
+  sendAck(m.mid,rec.from);updateCount();
+}
+
+/* ---------- запись голоса ---------- */
+function pickMime(){
+  if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return '';
+  var list=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+  for(var i=0;i<list.length;i++){if(MediaRecorder.isTypeSupported(list[i]))return list[i];}
   return '';
 }
+async function ensureMic(){
+  if(!state.micStream)state.micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  return state.micStream;
+}
+async function startRec(){
+  if(!state.peerId){toast('Сначала подключитесь к собеседнику');return;}
+  if(state.call){toast('Идёт звонок');return;}
+  if(state.rec)return;
+  try{
+    var stream=await ensureMic();
+    var mime=pickMime();
+    var rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+    state.recChunks=[];state.recMime=mime;state.rec=rec;state.recStart=now();
+    rec.ondataavailable=function(e){if(e.data&&e.data.size)state.recChunks.push(e.data);};
+    rec.start(250);
+    $('btnMic').classList.add('rec');$('btnMic').textContent='⏹';
+  }catch(e){toast('Нет доступа к микрофону: '+e.name);}
+}
+async function stopRec(){
+  var rec=state.rec;
+  if(!rec)return;
+  state.rec=null;
+  $('btnMic').classList.remove('rec');$('btnMic').textContent='🎤';
+  var dur=(now()-state.recStart)/1000;
+  if(dur<0.5){toast('Слишком короткая запись');try{rec.stop();}catch(e){}return;}
+  await new Promise(function(res){rec.onstop=res;try{rec.stop();}catch(e){res();}});
+  try{
+    var blob=new Blob(state.recChunks,{type:state.recMime||'audio/webm'});
+    if(blob.size<800){toast('Запись пуста');return;}
+    sendMedia('voice',blob,dur);
+  }catch(e){toast('Ошибка записи');}
+}
 
-/* прогрев разрешений */
-var recStream = null;
-function warmupMedia(cb){
-  if (recStream) { cb(null); return; }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { cb('getUserMedia недоступен. Откройте страницу по https-ссылке'); return; }
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s){
-    recStream = s;
-    s.getTracks().forEach(function(t){ /* оставляем трек для записей и звонков */ });
-    cb(null);
-  }).catch(function(e){
-    if (e && e.name === 'NotAllowedError') cb('нет доступа к микрофону. Chrome → значок слева от адреса → Разрешить. Настройки Android → Приложения → Chrome → Разрешения → Микрофон.');
-    else if (e && e.name === 'NotFoundError') cb('микрофон не найден');
-    else cb('ошибка микрофона: ' + (e && e.name || e));
+/* ---------- фото ---------- */
+function pickImage(capture){
+  var inp=$('filePick');
+  if(capture)inp.setAttribute('capture','environment');else inp.removeAttribute('capture');
+  inp.value='';inp.click();
+}
+function compressImage(file){
+  return new Promise(function(res,rej){
+    var img=new Image(),url=URL.createObjectURL(file);
+    img.onload=function(){
+      try{
+        var max=1280,k=Math.min(1,max/Math.max(img.width,img.height));
+        var cv=document.createElement('canvas');
+        cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+        cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+        cv.toBlob(function(b){URL.revokeObjectURL(url);b?res(b):rej(new Error('пусто'));},'image/jpeg',0.75);
+      }catch(e){rej(e);}
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('файл'));};
+    img.src=url;
   });
 }
 
-/* ============ ЗВОНКИ ============ */
-function ensureCallUI(state, who){
-  $('callbar').classList.add('show');
-  $('callWho').textContent = who || 'Звонок';
-  $('callState').textContent = state;
-  $('btnCamToggle').hidden = !(call && call.mode === 'video');
+/* ---------- реакции ---------- */
+var EMOJI=['👍','❤️','😂','😮','😢','🔥'];
+function bindLongpress(){
+  var c=$('chat');
+  function target(e){var t=e.target;while(t&&t!==c&&!t.classList.contains('msg'))t=t.parentElement;return (t&&t!==c)?t:null;}
+  c.addEventListener('touchstart',function(e){var t=target(e);if(!t)return;clearTimeout(bindLongpress._t);bindLongpress._t=setTimeout(function(){showReact(t);},550);},{passive:true});
+  ['touchend','touchmove','touchcancel'].forEach(function(ev){c.addEventListener(ev,function(){clearTimeout(bindLongpress._t);},{passive:true});});
+  c.addEventListener('contextmenu',function(e){var t=target(e);if(t){e.preventDefault();showReact(t);}});
 }
-function hideCallUI(){
-  $('callbar').classList.remove('show');
-  $('remoteWrap').classList.remove('show');
-}
-
-function startCall(mode){
-  if (!activePeer) { addSys('Сначала подключитесь к собеседнику'); return; }
-  if (call || pendingCall) { addSys('Уже идёт звонок'); return; }
-  warmupMedia(function(err){
-    if (err) { addSys('📞 ' + err); return; }
-    var want = { audio: true, video: mode === 'video' ? { facingMode: 'user' } : false };
-    navigator.mediaDevices.getUserMedia(want).then(function(stream){
-      makeCall(mode, stream, true);
-    }).catch(function(e){ addSys('📞 Не удалось открыть ' + (mode==='video'?'камеру':'микрофон') + ': ' + (e.name||e)); });
+function showReact(el){
+  var mid=el.getAttribute('data-mid');if(!mid)return;
+  var bar=$('reactBar');
+  bar.dataset.mid=mid;bar.innerHTML='';
+  EMOJI.forEach(function(em){
+    var b=document.createElement('button');b.textContent=em;
+    b.onclick=function(){bar.classList.add('hidden');sendReact(mid,em);};
+    bar.appendChild(b);
   });
+  bar.classList.remove('hidden');
+  clearTimeout(showReact._t);showReact._t=setTimeout(function(){bar.classList.add('hidden');},4000);
+}
+function sendReact(mid,em){
+  if(!state.peerId)return;
+  applyReact(mid,em);
+  publishTo(state.peerId,{t:'react',mid:mid,emoji:em,fromId:state.myId});
+}
+function onReact(m){
+  if(m.fromId!==state.peerId)return;
+  applyReact(m.mid,m.emoji);
+}
+function applyReact(mid,em){
+  var m=findMsg(mid);if(!m)return;
+  if(!m.react)m.react=[];
+  m.react.push(em);saveHistory();
+  var el=state.msgEls[mid];
+  if(el){
+    var r=el.querySelector('.reacts');
+    if(!r){r=document.createElement('div');r.className='reacts';el.appendChild(r);}
+    r.insertAdjacentHTML('beforeend','<span>'+esc(em)+'</span>');
+  }
 }
 
-function makeCall(mode, stream, isCaller, offer){
-  call = { pc: null, mode: mode, stream: stream, peerId: activePeer, isCaller: !!isCaller, t0: Date.now(), muted: false };
-  var pc = new RTCPeerConnection({ iceServers: ICE });
-  call.pc = pc;
-  stream.getTracks().forEach(function(t){ pc.addTrack(t, stream); });
-  pc.ontrack = function(e){
-    var rv = $('remoteVideo');
-    rv.srcObject = e.streams[0];
-    $('remoteWrap').classList.add('show');
-    if (mode === 'video') rv.style.display = 'block';
-    var p = rv.play();
-    if (p && p.catch) p.catch(function(){});
+/* ---------- звонки ---------- */
+function rtcCfg(){return {iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:stun1.l.google.com:19302'},
+  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:80?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
+]};}
+function callSend(o){publishTo(state.peerId,Object.assign({t:'call',fromId:state.myId,name:state.myName},o));}
+async function getCallStream(wantVideo){
+  var mic=await ensureMic();
+  var tracks=mic.getAudioTracks().slice();
+  if(wantVideo){
+    if(!state.camStream){
+      try{state.camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280}},audio:false});}
+      catch(e){state.camStream=null;toast('Камера недоступна — только звук');}
+    }
+    if(state.camStream)tracks=tracks.concat(state.camStream.getVideoTracks());
+  }
+  return new MediaStream(tracks);
+}
+function wirePc(pc){
+  pc.onicecandidate=function(e){if(e.candidate)callSend({kind:'ice',cand:e.candidate});};
+  pc.ontrack=function(e){if(state.call){state.call.remote=e.streams[0];showRemote();}};
+  pc.onconnectionstatechange=function(){
+    if(!state.call||state.call.pc!==pc)return;
+    var cs=pc.connectionState;
+    if(cs==='connected'&&state.call.state!=='talk'){
+      state.call.state='talk';state.call.started=now();
+      setCallState('Соединение установлено');startCallTimer();
+    }else if(cs==='failed'){setCallState('Ошибка соединения');setTimeout(function(){endCall(false);},1200);}
+    else if(cs==='disconnected'){setCallState('Связь прервана…');}
   };
-  pc.onicecandidate = function(e){
-    if (e.candidate) iceBuf.push(e.candidate);
-    scheduleIceFlush();
-  };
-  pc.onconnectionstatechange = function(){
-    var s = pc.connectionState;
-    if (s === 'connected') { ensureCallUI('связь установлена'); callTimerStart(); }
-    else if (s === 'failed' || s === 'disconnected' || s === 'closed') onCallEnd(false);
-    else ensureCallUI('состояние: ' + s);
-  };
-  if (mode === 'video') {
-    var lv = $('localVideo');
-    lv.srcObject = stream; lv.style.display = 'block';
-    $('remoteWrap').classList.add('show');
+}
+async function startCall(wantVideo){
+  if(!state.peerId){toast('Сначала подключитесь к собеседнику');return;}
+  if(state.call){toast('Звонок уже идёт');return;}
+  if(!window.RTCPeerConnection){toast('WebRTC недоступен');return;}
+  try{
+    var stream=await getCallStream(wantVideo);
+    var pc=new RTCPeerConnection(rtcCfg());
+    state.call={pc:pc,video:wantVideo,dir:'out',state:'calling',started:0,stream:stream,remote:null,timer:null};
+    stream.getTracks().forEach(function(tr){pc.addTrack(tr,stream);});
+    wirePc(pc);
+    var offer=await pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:!!wantVideo});
+    await pc.setLocalDescription(offer);
+    callSend({kind:'offer',video:wantVideo,sdp:pc.localDescription});
+    showCallPanel();setCallState('Вызов…');
+    state.call.tmo=setTimeout(function(){
+      if(state.call&&state.call.state==='calling'){
+        setCallState('Собеседник не отвечает');
+        setTimeout(function(){endCall(false);},1500);
+      }
+    },45000);
+  }catch(e){toast('Не удалось начать звонок: '+(e&&e.message||e));cleanupCall();}
+}
+function onCallSignal(m){
+  if(!ensurePeerFrom(m))return;
+  if(m.kind==='offer'){
+    if(state.call){callSend({kind:'busy'});return;}
+    if(state.rec)stopRec();
+    state.ring={offer:m.sdp,video:!!m.video,from:m.fromId,name:m.name,tmo:null};
+    $('incName').textContent=m.name||'Собеседник';
+    $('incTitle').textContent=m.video?'🎥 Входящий видеозвонок':'📞 Входящий звонок';
+    $('incoming').classList.remove('hidden');
+    state.ring.tmo=setTimeout(function(){if(state.ring){$('incoming').classList.add('hidden');state.ring=null;}},45000);
+  }else if(m.kind==='answer'){
+    if(state.call&&state.call.pc){clearTimeout(state.call.tmo);state.call.pc.setRemoteDescription(m.sdp).catch(function(){});}
+  }else if(m.kind==='ice'){
+    if(state.call&&state.call.pc&&m.cand){state.call.pc.addIceCandidate(m.cand).catch(function(){});}
+  }else if(m.kind==='bye'){
+    if(state.call){cleanupCall();toast('Звонок завершён');}
+  }else if(m.kind==='busy'){
+    if(state.call&&state.call.dir==='out'){setCallState('Собеседник занят');setTimeout(function(){endCall(false);},1200);}
+  }else if(m.kind==='reject'){
+    if(state.call&&state.call.dir==='out'){setCallState('Звонок отклонён');setTimeout(function(){endCall(false);},1200);}
   }
-  if (isCaller) {
-    pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: mode === 'video' }).then(function(o){
-      return pc.setLocalDescription(o).then(function(){
-        sendToPeer({ type:'call-offer', mode: mode, sdp: o.sdp });
-        ensureCallUI('вызов…', peers[activePeer] && peers[activePeer].name || activePeer);
-      });
-    }).catch(function(e){ addSys('Ошибка оффера: ' + e); onCallEnd(false); });
-  } else if (offer) {
-    pc.setRemoteDescription({ type:'offer', sdp: offer.sdp }).then(function(){
-      return pc.createAnswer();
-    }).then(function(a){
-      return pc.setLocalDescription(a).then(function(){
-        sendToPeer({ type:'call-answer', sdp: a.sdp, mode: mode });
-        ensureCallUI('соединение…', call.callerName);
-        flushIce();
-      });
-    }).catch(function(e){ addSys('Ошибка ответа: ' + e); onCallEnd(false); });
+}
+async function acceptCall(){
+  var r=state.ring;if(!r)return;
+  clearTimeout(r.tmo);$('incoming').classList.add('hidden');state.ring=null;
+  try{
+    var stream=await getCallStream(r.video);
+    var pc=new RTCPeerConnection(rtcCfg());
+    state.call={pc:pc,video:r.video,dir:'in',state:'connecting',started:0,stream:stream,remote:null,timer:null};
+    stream.getTracks().forEach(function(tr){pc.addTrack(tr,stream);});
+    wirePc(pc);
+    await pc.setRemoteDescription(r.offer);
+    var ans=await pc.createAnswer();
+    await pc.setLocalDescription(ans);
+    callSend({kind:'answer',sdp:pc.localDescription});
+    showCallPanel();setCallState('Соединение…');
+  }catch(e){toast('Не удалось принять звонок: '+(e&&e.message||e));callSend({kind:'bye'});cleanupCall();}
+}
+function rejectCall(){
+  var r=state.ring;if(!r)return;
+  clearTimeout(r.tmo);$('incoming').classList.add('hidden');state.ring=null;
+  callSend({kind:'reject'});
+}
+function showCallPanel(){
+  var p=$('callPanel');p.classList.remove('hidden');
+  $('callName').textContent=state.peerName||state.peerId;
+  $('callTimer').textContent='';
+  var wantVideo=state.call.video;
+  $('remoteVid').classList.toggle('hidden',!wantVideo);
+  $('callAvatar').classList.toggle('hidden',!!wantVideo);
+  $('btnCamT').classList.toggle('hidden',!wantVideo);
+  $('localVid').classList.toggle('hidden',!wantVideo);
+  if(wantVideo&&state.camStream)$('localVid').srcObject=state.camStream;
+}
+function showRemote(){
+  if(!state.call)return;
+  if(state.call.video)$('remoteVid').srcObject=state.call.remote;
+}
+function setCallState(t){$('callState').textContent=t;}
+function startCallTimer(){
+  if(!state.call)return;
+  state.call.timer=setInterval(function(){
+    if(state.call&&state.call.started)$('callTimer').textContent=fmtDur((now()-state.call.started)/1000);
+  },1000);
+}
+function endCall(notify){
+  if(notify!==false)callSend({kind:'bye'});
+  cleanupCall();
+}
+function cleanupCall(){
+  if(state.call){
+    if(state.call.timer)clearInterval(state.call.timer);
+    if(state.call.tmo)clearTimeout(state.call.tmo);
+    try{state.call.pc.close();}catch(e){}
+    if(state.call.stream)state.call.stream.getTracks().forEach(function(tr){if(tr.kind==='video'){try{tr.stop();}catch(e){}}});
+    if(state.camStream){state.camStream.getTracks().forEach(function(t){try{t.stop();}catch(e){}});state.camStream=null;}
+    state.call=null;
   }
-  return call;
+  $('callPanel').classList.add('hidden');
+  $('remoteVid').srcObject=null;$('localVid').srcObject=null;
+  $('btnMute').textContent='🎙';$('btnMute').classList.remove('off');
+  $('btnCamT').textContent='📷';$('btnCamT').classList.remove('off');
+}
+function toggleMute(){
+  if(!state.call||!state.call.stream)return;
+  var tr=state.call.stream.getAudioTracks()[0];
+  if(!tr)return;
+  tr.enabled=!tr.enabled;
+  $('btnMute').textContent=tr.enabled?'🎙':'🔇';
+  $('btnMute').classList.toggle('off',!tr.enabled);
+}
+function toggleCam(){
+  if(!state.call||!state.call.video)return;
+  var tr=state.camStream&&state.camStream.getVideoTracks()[0];
+  if(!tr)return;
+  tr.enabled=!tr.enabled;
+  $('btnCamT').classList.toggle('off',!tr.enabled);
 }
 
-function onIncomingCall(obj){
-  if (call || pendingCall) {
-    publishTo(obj.from, { type:'call-end' });
-    return;
-  }
-  pendingCall = obj;
-  $('incTitle').textContent = obj.mode === 'video' ? '🎥 Входящий видеозвонок' : '📞 Входящий звонок';
-  $('incFrom').textContent = (obj.name || 'Собеседник') + ' (' + obj.from + ')';
-  $('incoming').classList.add('show');
-}
-$('btnReject').onclick = function(){
-  if (pendingCall) publishTo(pendingCall.from, { type:'call-end' });
-  pendingCall = null;
-  $('incoming').classList.remove('show');
-};
-$('btnAccept').onclick = function(){
-  var o = pendingCall; pendingCall = null;
-  $('incoming').classList.remove('show');
-  if (!o) return;
-  warmupMedia(function(err){
-    if (err) { addSys('📞 ' + err); publishTo(o.from, { type:'call-end' }); return; }
-    activePeer = o.from;
-    $('peerInput').value = o.from;
-    renderPeerCard();
-    var want = { audio: true, video: o.mode === 'video' ? { facingMode: 'user' } : false };
-    navigator.mediaDevices.getUserMedia(want).then(function(stream){
-      call = makeCall(o.mode, stream, false, o);
-      call.callerName = o.name || o.from;
-      ensureCallUI('соединение…', call.callerName);
-    }).catch(function(e){ addSys('Не удалось открыть устройства: ' + (e.name||e)); publishTo(o.from, { type:'call-end' }); });
-  });
-};
-
-function onCallAnswer(obj){
-  if (!call || !call.pc) return;
-  call.pc.setRemoteDescription({ type:'answer', sdp: obj.sdp }).then(function(){
-    ensureCallUI('соединение…');
-    flushIce();
-  }).catch(function(e){ addSys('Ошибка answer: ' + e); });
+/* ---------- тест устройства ---------- */
+async function runTest(){
+  var L=[];
+  L.push('Платформа: '+navigator.userAgent);
+  L.push('Безопасный контекст: '+(window.isSecureContext?'да':'НЕТ'));
+  L.push('Адрес страницы: '+location.href);
+  L.push('Версия сборки: '+VERSION);
+  L.push('');
+  try{var s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(function(t){t.stop();});L.push('Микрофон: ✅ доступ есть');}
+  catch(e){L.push('Микрофон: ❌ '+e.name);}
+  try{var s2=await navigator.mediaDevices.getUserMedia({video:true});s2.getTracks().forEach(function(t){t.stop();});L.push('Камера: ✅ доступ есть');}
+  catch(e){L.push('Камера: ❌ '+e.name);}
+  L.push('Форматы записи: '+(pickMime()||'нет'+(window.MediaRecorder?'':' (MediaRecorder недоступен)')));
+  L.push('WebRTC: '+(window.RTCPeerConnection?'✅ работает':'❌ недоступен'));
+  L.push('Сигналинг: '+(state.connected?'MQTT (брокер доступен)':'❌ брокер недоступен'));
+  $('testOut').textContent=L.join('\n');
+  $('testModal').classList.remove('hidden');
 }
 
-function scheduleIceFlush(){
-  if (iceFlushT) return;
-  iceFlushT = setTimeout(function(){ iceFlushT = null; flushIce(); }, 200);
-}
-function flushIce(){
-  if (!iceBuf.length || !call || !call.pc) return;
-  var batch = iceBuf.splice(0, iceBuf.length);
-  sendToPeer({ type:'ice', list: batch });
-}
-function queueIce(obj){
-  if (!call || !call.pc) return;
-  (obj.list || []).forEach(function(c){
-    try { call.pc.addIceCandidate(c); } catch(e){}
-  });
-}
-
-function callTimerStart(){
-  if (call.timer) return;
-  call.timer = setInterval(function(){
-    $('callState').textContent = fmtTime((Date.now() - call.t0)/1000);
-  }, 1000);
-}
-
-$('btnMute').onclick = function(){
-  if (!call) return;
-  call.muted = !call.muted;
-  call.stream.getAudioTracks().forEach(function(t){ t.enabled = !call.muted; });
-  $('btnMute').textContent = call.muted ? '🔇✕' : '🔇';
-};
-$('btnCamToggle').onclick = function(){
-  if (!call) return;
-  var vt = call.stream.getVideoTracks()[0];
-  if (vt) vt.enabled = !vt.enabled;
-};
-function hangup(){
-  if (call && call.peerId) publishTo(call.peerId, { type:'call-end' });
-  onCallEnd(true);
-}
-$('btnHangup').onclick = hangup;
-function onCallEnd(local){
-  iceBuf = [];
-  if (call) {
-    if (call.timer) clearInterval(call.timer);
-    try { call.pc.close(); } catch(e){}
-    call.stream.getTracks().forEach(function(t){ t.stop(); });
-    call = null;
-  }
-  if (!local) addSys('Звонок завершён');
-  hideCallUI();
-  var lv = $('localVideo'); lv.srcObject = null;
-  var rv = $('remoteVideo'); rv.srcObject = null;
-}
-
-$('btnCallAudio').onclick = function(){ startCall('audio'); };
-$('btnCallVideo').onclick = function(){ startCall('video'); };
-
-/* ============ КАМЕРА: СНИМОК ============ */
-$('btnCam').onclick = function(){
-  warmupMedia(function(err){
-    if (err) { addSys('📸 ' + err); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function(s){
-      camStream = s;
-      var v = document.createElement('video');
-      v.srcObject = s; v.muted = true; v.playsInline = true;
-      v.play();
-      setTimeout(function(){
-        var c = document.createElement('canvas');
-        c.width = v.videoWidth || 640; c.height = v.videoHeight || 480;
-        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-        camShotData = c.toDataURL('image/jpeg', 0.7);
-        $('camShot').src = camShotData;
-        $('mCam').classList.add('show');
-        s.getTracks().forEach(function(t){ t.stop(); });
-      }, 600);
-    }).catch(function(e){ addSys('📸 Камера: ' + (e.name||e)); });
-  });
-};
-$('btnCamAgain').onclick = function(){ $('mCam').classList.remove('show'); $('btnCam').onclick(); };
-$('btnCamSend').onclick = function(){
-  $('mCam').classList.remove('show');
-  if (!camShotData) return;
-  if (!activePeer) { addSys('Нет собеседника'); return; }
-  var b64 = camShotData.split(',')[1];
-  var byteLen = Math.floor(b64.length * 0.75);
-  var blob = new Blob([bufFromB64(b64)], { type: 'image/jpeg' });
-  sendBlobAsChunks('img', blob, 'image/jpeg');
-};
-
-/* ============ ПОДКЛЮЧЕНИЕ К СОБЕСЕДНИКУ ============ */
-$('btnConnect').onclick = function(){
-  var id = $('peerInput').value.trim().toUpperCase();
-  if (!/^[A-Z0-9]{6}$/.test(id)) { addSys('ID должен быть из 6 символов (буквы и цифры)'); return; }
-  if (id === myId) { addSys('Это ваш собственный ID'); return; }
-  activePeer = id;
-  localStorage.setItem('p2p_peer', id);
-  touchPeer(id);
-  publishTo(id, { type:'hello' });
-  announce();
-  addSys('Подключение к ' + id + '… (собеседник должен открыть эту же ссылку)');
-  renderPeerCard();
-};
-$('peerInput').value = localStorage.getItem('p2p_peer') || '';
-$('peerInput').addEventListener('input', function(){
-  this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-});
-
-function renderPeerCard(){
-  var card = $('peerCard');
-  if (!activePeer) { card.hidden = true; return; }
-  card.hidden = false;
-  var p = peers[activePeer] || {};
-  $('peerName').textContent = p.name || activePeer;
-  var online = p.lastSeen && (Date.now() - p.lastSeen < 30000);
-  $('peerStatus').textContent = online ? '🟢 на связи' : '⚪ не в сети';
-  $('peerInput').value = activePeer;
-}
-
-/* ============ ШАПКА: ID, ССЫЛКА, QR ============ */
-function renderId(){
-  $('myIdPill').textContent = 'Мой ID: ' + myId;
-}
-function chatLink(peer){
-  var base = location.origin + location.pathname;
-  return base + (peer ? '?peer=' + peer : '');
-}
-$('btnRegen').onclick = function(){
-  myId = randId();
-  localStorage.setItem('p2p_id', myId);
-  renderId();
-  if (client) { try { client.end(true); } catch(e){} mqttReady = false; }
-  startMqtt();
-  addSys('Новый ID: ' + myId);
-};
-$('btnCopy').onclick = function(){
-  copyText(myId);
-  addSys('ID скопирован: ' + myId);
-};
-$('btnLink').onclick = function(){
-  copyText(chatLink(activePeer));
-  addSys('Ссылка скопирована');
-};
+/* ---------- сервис ---------- */
+function pageLink(){return location.origin+location.pathname+'?id='+state.myId;}
 function copyText(t){
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(t).catch(function(){ fallbackCopy(t); });
-  } else fallbackCopy(t);
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){toast('Скопировано');},function(){fallbackCopy(t);});}
+  else fallbackCopy(t);
 }
 function fallbackCopy(t){
-  var ta = document.createElement('textarea');
-  ta.value = t; document.body.appendChild(ta); ta.select();
-  try { document.execCommand('copy'); } catch(e){}
+  var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');toast('Скопировано');}catch(e){toast('Не удалось скопировать');}
   document.body.removeChild(ta);
 }
-$('btnQR').onclick = function(){
-  var url = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(chatLink(activePeer));
-  $('qrImg').innerHTML = '<img src="' + url + '" alt="QR" style="border-radius:10px;background:#fff;padding:8px">';
-  $('mQR').classList.add('show');
-};
-$('btnCloseQR').onclick = function(){ $('mQR').classList.remove('show'); };
-
-/* галерея */
-$('btnGallery').onclick = function(){
-  var g = $('galGrid');
-  if (!gallery.length) { g.textContent = 'Пусто'; }
-  else {
-    g.innerHTML = '';
-    gallery.forEach(function(item, i){
-      var box = document.createElement('div');
-      box.innerHTML = '<img src="' + item.url + '">' +
-        '<a class="save" download="' + item.name + '" href="' + item.url + '">💾 сохранить</a>';
-      g.appendChild(box);
-    });
-  }
-  $('mGallery').classList.add('show');
-};
-$('btnCloseGal').onclick = function(){ $('mGallery').classList.remove('show'); };
-
-/* настройки */
-$('btnSettings').onclick = function(){
-  $('nameInput').value = myName;
-  $('mSettings').classList.add('show');
-};
-$('btnSaveName').onclick = function(){
-  myName = $('nameInput').value.trim();
-  localStorage.setItem('p2p_name', myName);
-  $('mSettings').classList.remove('show');
-  announce();
-};
-
-/* ============ ТЕСТ УСТРОЙСТВА ============ */
-$('btnTest').onclick = function(){
-  $('mTest').classList.add('show');
-  var out = $('testOut');
-  var lines = [];
-  lines.push('Платформа: ' + navigator.userAgent);
-  lines.push('Безопасный контекст: ' + (window.isSecureContext ? 'да' : 'НЕТ — откройте по https!'));
-  lines.push('Адрес страницы: ' + location.href.slice(0, 60));
-  var done = 0;
-  function finish(){
-    done++;
-    if (done >= 3) out.innerHTML = lines.map(function(l){ return '<div>' + esc(l) + '</div>'; }).join('');
-  }
-  // getUserMedia
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    lines.push('<span class="bad">getUserMedia: недоступен</span>'); finish();
-  } else {
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s){
-      s.getTracks().forEach(function(t){ t.stop(); });
-      lines.push('<span class="ok">Микрофон: ✅ доступ есть</span>'); finish();
-    }).catch(function(e){
-      lines.push('<span class="bad">Микрофон: ОШИБКА ' + e.name + '</span>'); finish();
-    });
-    navigator.mediaDevices.getUserMedia({ video: true }).then(function(s){
-      s.getTracks().forEach(function(t){ t.stop(); });
-      lines.push('<span class="ok">Камера: ✅ доступ есть</span>'); finish();
-    }).catch(function(e){
-      lines.push('<span class="bad">Камера: ОШИБКА ' + e.name + '</span>'); finish();
-    });
-  }
-  // форматы
-  var fmts = ['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].filter(function(f){
-    return window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(f);
-  });
-  lines.push('Форматы записи: ' + (fmts.join(', ') || 'нет'));
-  // WebRTC
-  try {
-    var pc = new RTCPeerConnection({ iceServers: ICE });
-    lines.push('<span class="ok">WebRTC: ✅ работает</span>');
-    pc.close();
-  } catch(e) {
-    lines.push('<span class="bad">WebRTC: ошибка ' + e + '</span>');
-  }
-  finish();
-  // MQTT
-  try {
-    var ok = window.mqtt && client;
-    lines.push('Сигналинг: ' + (mqttReady ? '<span class="ok">MQTT (брокер доступен)</span>' : '<span class="bad">MQTT не подключён</span>'));
-  } catch(e){}
-  finish();
-  setTimeout(function(){
-    out.innerHTML = lines.map(function(l){ return '<div>' + l + '</div>'; }).join('');
-  }, 2500);
-};
-$('btnCloseTest').onclick = function(){ $('mTest').classList.remove('show'); };
-
-/* ============ СТАРТ ============ */
-function startApp(){
-  if (window._started) return;
-  window._started = true;
-  renderId();
-  startMqtt();
-  var q = new URLSearchParams(location.search).get('peer');
-  if (q && /^[A-Z0-9]{6}$/i.test(q)) {
-    $('peerInput').value = q.toUpperCase();
-    setTimeout(function(){ $('btnConnect').onclick(); }, 2500);
-  }
+function showQR(){
+  $('qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(pageLink());
+  $('qrModal').classList.remove('hidden');
 }
-window.startApp = startApp;
-startApp();
-})();
+function newId(){
+  if(!confirm('Сгенерировать новый ID? Активная связь сбросится.'))return;
+  if(state.peerId)publishTo(state.peerId,{t:'call',kind:'bye',fromId:state.myId});
+  cleanupCall();
+  state.myId=genId();localStorage.setItem('pc_myid',state.myId);
+  state.peerId='';state.peerName='';state.peers={};
+  renderId();renderPeer();loadHistory();
+  try{state.client.unsubscribe(topicOf(state.myId)+'_old');}catch(e){}
+  subscribeMine();updateCount();
+  toast('Новый ID: '+state.myId);
+}
+function settings(){
+  var n=prompt('Ваше имя (видно собеседнику):',state.myName||'');
+  if(n!==null){state.myName=n.trim().slice(0,20);localStorage.setItem('pc_name',state.myName);}
+  var p=prompt('Как отображать имя собеседника:',state.peerName||'');
+  if(p!==null){state.peerName=p.trim().slice(0,20);localStorage.setItem('pc_peername',state.peerName);}
+  renderId();renderPeer();renderAll();sendHi();
+}
+function renderId(){$('myIdText').textContent='Мой ID: '+state.myId;}
+
+/* ---------- инициализация ---------- */
+function bind(){
+  $('btnSend').onclick=sendText;
+  $('inp').addEventListener('keydown',function(e){if(e.key==='Enter')sendText();});
+  $('btnConnect').onclick=doConnect;
+  $('peerInput').addEventListener('keydown',function(e){if(e.key==='Enter')doConnect();});
+  $('btnCopy').onclick=function(){copyText(state.myId);};
+  $('btnLink').onclick=function(){copyText(pageLink());};
+  $('btnQR').onclick=showQR;
+  $('btnNew').onclick=newId;
+  $('btnTest').onclick=runTest;
+  $('btnSet').onclick=settings;
+  $('btnCam').onclick=function(){pickImage(true);};
+  $('btnGal').onclick=function(){pickImage(false);};
+  $('filePick').addEventListener('change',function(e){
+    var f=e.target.files&&e.target.files[0];if(!f)return;
+    compressImage(f).then(function(blob){return sendMedia('img',blob,0);}).catch(function(){toast('Не удалось обработать фото');});
+  });
+  $('btnMic').addEventListener('pointerdown',function(e){e.preventDefault();startRec();});
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){
+    $('btnMic').addEventListener(ev,function(){if(state.rec)stopRec();});
+  });
+  $('btnCallAudio').onclick=function(){startCall(false);};
+  $('btnCallVideo').onclick=function(){startCall(true);};
+  $('btnHang').onclick=function(){endCall(true);};
+  $('btnMute').onclick=toggleMute;
+  $('btnCamT').onclick=toggleCam;
+  $('incAccept').onclick=acceptCall;
+  $('incReject').onclick=rejectCall;
+  $('testClose').onclick=function(){$('testModal').classList.add('hidden');};
+  $('qrClose').onclick=function(){$('qrModal').classList.add('hidden');};
+  bindLongpress();
+}
+function init(){
+  $('verBadge').textContent=VERSION;
+  state.myId=localStorage.getItem('pc_myid')||genId();
+  if(!/^[A-Z0-9]{6}$/.test(state.myId))state.myId=genId();
+  localStorage.setItem('pc_myid',state.myId);
+  state.peerName=localStorage.getItem('pc_peername')||'';
+  renderId();bind();connectBroker();
+  var pid='';
+  try{pid=(new URLSearchParams(location.search)).get('id')||'';}catch(e){}
+  pid=String(pid).trim().toUpperCase();
+  if(/^[A-Z0-9]{6}$/.test(pid)&&pid!==state.myId){$('peerInput').value=pid;state.autoPending=true;}
+}
+function boot(){
+  if(window.mqtt)init();
+  else setTimeout(boot,300);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+else boot();
 </script>
 </body>
 </html>
